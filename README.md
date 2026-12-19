@@ -7,7 +7,7 @@ An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb
 - Dedicated Vita, PSP, PS1 and Media categories with matching icons.
 - Automatic classification of supported Adrenaline game bubbles.
 - Improved folder artwork for Vita and Emulators, including console-specific icons where available.
-- Custom display names through `ux0:data/psp2xmb/names.txt` (UTF-8 without BOM, one `TITLEID=Name` per line; IDs are listed in `apps.txt`).
+- Extended `names.txt` support to ROMs, allowing custom display names alongside existing application renaming support.
 - Per-item cache deletion via **Triangle → Change Icon → Delete cached icon**.
 
 Adrenaline games require individual bubbles; direct library scanning is not included.
