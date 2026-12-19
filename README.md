@@ -2,6 +2,13 @@
 
 An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.3.3, focused on organization, customization and quality-of-life improvements.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/refined-vita.png" width="48%">
+  <img src="docs/screenshots/refined-emulators.png" width="48%">
+</p>
+
 ## Changes
 
 - Dedicated Vita, PSP and PS1 categories with matching icons.
@@ -18,6 +25,16 @@ Adrenaline games require individual bubbles; direct library scanning is not incl
 Install the original v0.3.3 release first if PSP2XMB is not already installed. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
 
 The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Restore the backed-up files to roll back.
+
+## Optional artwork
+
+Custom console icons and a Ports category icon are available separately in [Releases](../../releases).
+
+Copy the `custom/` folder to `ux0:data/psp2xmb/`.
+
+Change the digit in `category1.png` (1-4) to match the custom category slot assigned to Ports, then select the custom PNG through the category's icon menu.
+
+![Console icons preview](docs/screenshots/refined-console-icons.png)
 
 ## Building
 
