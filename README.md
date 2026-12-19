@@ -1,6 +1,6 @@
-# psp2xmb-refined
+# PSP2XMB - Game Focused
 
-An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.3.3, focused on organization, customization and quality-of-life improvements.
+An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.3.3, organized around Vita, PSP and PS1 games.
 
 ## Screenshots
 
@@ -14,9 +14,11 @@ An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb
 - Dedicated Vita, PSP and PS1 categories with matching icons.
 - Consolidated existing media categories into a single Media category.
 - Automatic classification of supported Adrenaline game bubbles.
-- Improved folder artwork for Vita and Emulators, including console-specific icons where available.
+- Custom folder artwork for Vita and Emulators, including console-specific icons where available.
 - Extended `names.txt` support to ROMs, allowing custom display names alongside existing application renaming support.
-- Per-item cache deletion via **Triangle → Change Icon → Delete cached icon**.
+- Gaming-first default category order: Vita, PSP, PS1, Emulators, Media, Utilities, Network, Settings, then custom categories.
+- One-time migration of existing PSP2XMB configurations.
+- **Triangle → Change Icon → Refresh icon** rebuilds cached artwork without removing its saved override; **Default icon** removes the override and refreshes the cache.
 
 Adrenaline games require individual bubbles; direct library scanning is not included.
 
@@ -24,7 +26,13 @@ Adrenaline games require individual bubbles; direct library scanning is not incl
 
 Install the original v0.3.3 release first if PSP2XMB is not already installed. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
 
-The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Restore the backed-up files to roll back.
+The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Install both together. Restore the backed-up binaries and configuration to roll back.
+
+On first use with an original configuration, choose **Migrate configuration** to reorganize recognized PSP/PS1 bubbles (including those in folders or custom categories) and consolidate media, or **Keep configuration and reorganize manually**. Both choices back up configuration files to `ux0:data/psp2xmb/backup/`; a full manual backup is still recommended. If you have not made one, choose manual reorganization. Existing Game Focused configurations are not migrated again.
+
+### Custom themes
+
+Rename `tex_game.png` to `tex_vita.png` and `tex_photo.png` to `tex_media.png` if you want to retain those theme icons. Music and Video no longer have separate icons; PSP and PS1 use `tex_psp.png` and `tex_ps1.png`. The same applies to `.32bit.png` files in either theme directory. No theme files are renamed automatically.
 
 ## Optional artwork
 

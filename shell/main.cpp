@@ -34,6 +34,7 @@
 #include <stdarg.h>
 
 #include "png.h"
+#include "gf_migration.h"
 
 using namespace paf;
 
@@ -226,7 +227,8 @@ static void read_button_assign(void) {
 /* position on the bar, counting only shown categories */
 /* the user's category order (XMB Settings > Arrange categories): rank =
  * place on the bar, saved as "order 01234567" */
-static uint8_t s_cat_rank[NCAT] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+static const uint8_t k_default_cat_rank[NCAT] = GF_DEFAULT_RANK;
+static uint8_t s_cat_rank[NCAT] = GF_DEFAULT_RANK;
 static int cat_vpos(int c) {
     int v = 0;
     for (int i = 0; i < NCAT; i++) v += i != c && !cat_off(i) && s_cat_rank[i] < s_cat_rank[c];
@@ -705,6 +707,8 @@ static int count_dirs(const char *base) {
 #define CAT_EMULATORS 7
 static int is_bubble(int app);
 static int bubble_platform(int app);
+static int bubble_id(const char *id);
+static int bubble_platform_id(const char *id);
 static int homebrew_cat(int app, const char *id, const wchar_t *t) {
     static const char *const emu[] = {"retroarch", "adrenaline", "mgba", "gpsp", "ppsspp", "daedalus", "emu", "snes",
                                       "pcsx", "fceu", "gambatte", "yabause", "scummvm", "mame", "fba", "neogeo",
@@ -1610,7 +1614,7 @@ static void icons_boot_check(void);
  * ux0:app folder's name and modified time; while nothing was installed,
  * updated or removed, boot reads that one file instead of 54 param.sfo files */
 #define APPS_CACHE "ux0:data/psp2xmb/apps.bin"
-#define APPS_CACHE_MAGIC 0x34505841u /* AXP4: corrected defaults and bubble_hint */
+#define APPS_CACHE_MAGIC 0x35505841u /* AXP5: rebuild once for Game Focused */
 static uint32_t apps_key(void) {
     uint32_t h = 2166136261u;
     /* ux0:patch too: a game update changes the version shown (issue #10) */
@@ -4210,7 +4214,7 @@ static void opt_line(int r, wchar_t *line) {
     case OPT_APP_ICON: {
         int first = 1 + can_clear_icon();
         if (r == 0) w_copy(line, 64, L"Default icon");
-        else if (r == 1 && first == 2) w_copy(line, 64, L"Delete cached icon");
+        else if (r == 1 && first == 2) w_copy(line, 64, L"Refresh icon");
         else if (!s_icon_opt_n) w_copy(line, 64, L"No PNGs in custom folder");
         else if (s_icon_opts && r >= first && r - first < s_icon_opt_n) w_copy(line, 64, L""), w_cat_ascii(line, 64, s_icon_opts[r - first]);
         break;
@@ -4673,7 +4677,7 @@ static void reset_all_settings(void) {
     if (s_select_act) sce_paf_free(s_select_act), s_select_act = NULL;
     sce_paf_memset(s_emu, 0, sizeof s_emu);
     sce_paf_memset(s_cat_hidden, 0, sizeof s_cat_hidden);
-    for (int c = 0; c < NCAT; c++) s_cat_rank[c] = (uint8_t)c;
+    sceClibMemcpy(s_cat_rank, k_default_cat_rank, NCAT);
     save_settings_now();
     s_wave_applied = wave_apply(s_wave_preset, 0.4f);
     if (roms) s_roms_rescan = 1; /* ROMs leave the lists */
@@ -7106,6 +7110,91 @@ static void hide_boot_notice(void) {
     }
 }
 
+#include "gf_migration_io.h"
+
+/* One-time setup, before normal app scanning or configuration writes. */
+static ui::Widget *s_gf_panel;
+static ui::Text *s_gf_lines[10];
+static int s_gf_mode = -1, s_gf_sel = 1, s_gf_armed;
+static unsigned s_gf_old;
+static void gf_hide_prompt(void) {
+    if(s_gf_panel) s_gf_panel->Hide();
+    for(int i=0;i<10;i++) if(s_gf_lines[i]) s_gf_lines[i]->Hide();
+}
+static void gf_draw_prompt(void) {
+    static const wchar_t *const migration[10] = {
+        L"Existing PSP2XMB configuration detected",
+        L"Migration reorganizes PSP/PS1 games and combines media categories.",
+        L"Keeping settings may leave apps, folders or categories misplaced.",
+        L"No full backup? We recommend keeping settings and reorganizing manually.",
+        L"Both choices back up configuration files automatically (not artwork).",
+        L"A full backup of ux0:data/psp2xmb/ is still recommended.",
+        L"Migrate configuration", L"Keep configuration and reorganize manually",
+        L"Up / Down to choose, confirm to continue", L""};
+    static const wchar_t *const unknown[10] = {
+        L"Existing PSP2XMB configuration detected",
+        L"The previous configuration version could not be identified safely.",
+        L"Choose the version that last saved your configuration.",
+        L"Choosing the wrong version can misplace applications and folders.",
+        L"", L"", L"Original PSP2XMB", L"Refined / Game Focused (keep settings)",
+        L"Up / Down to choose, confirm to continue", L""};
+    static const wchar_t *const error[10] = {
+        L"Game Focused setup could not complete",
+        L"Configuration backup, migration or recovery failed.",
+        L"Normal startup is paused to protect your configuration.",
+        L"Check free space and storage; keep any backups in psp2xmb/backup/.",
+        L"You can retry, or reboot with the plugin disabled to recover.",
+        L"", L"Retry setup", L"", L"Confirm to retry", L""};
+    const wchar_t *const *lines=s_gf_mode==1?migration:s_gf_mode==2?unknown:error;
+    s_gf_panel->SetColor(0,0,0,0.96f); s_gf_panel->Show();
+    for(int i=0;i<10;i++) {
+        ui::Text *t=s_gf_lines[i];
+        t->SetPos(0.0f, 200.0f-i*40.0f, 0.0f);
+        t->SetString(paf::wstring(lines[i]));
+        float a=(i==6||i==7)?(i==6+s_gf_sel?1.0f:0.55f):1.0f;
+        if(s_gf_mode==3 && i==6) a=1.0f;
+        t->SetColor(1.0f,1.0f,1.0f,a);
+        t->Show();
+    }
+}
+static int gf_gate(void) {
+    if(s_gf_mode==0) return 1;
+    if(s_gf_mode<0) { s_gf_mode=gf_detect(); read_button_assign(); if(!s_gf_mode) return 1; }
+    int widgets=s_gf_panel!=NULL;
+    for(int i=0;i<10;i++) widgets=widgets&&s_gf_lines[i];
+    if(!s_page||!widgets) {
+        // Mismatched RCO: fail closed, but allow the native home to be used.
+        static int logged;
+        if(!logged++) xs_log("boot: Game Focused migration UI missing; install matching RCO");
+        if(s_page) s_page->Hide();
+        if(s_bubble_root) s_bubble_root->Show(), s_bubble_root->SetActivate(true);
+        if(s_home) { ui::Widget *dots=find_hash(s_home,HASH_PAGE_DOTS,0); if(dots) dots->Show(); }
+        return 0;
+    }
+    int vis=s_home&&s_home->IsVisible()&&on_home_page()&&!s_overlays&&!quick_menu_open();
+    if(!vis) {
+        s_page->Hide(); s_gf_armed=0; s_gf_old=0;
+        if(s_input_owned&&s_home) set_focus_tree(s_home,true,0);
+        s_input_owned=0; statusbar_quiet(0,0); statusbar_fade(0); return 0;
+    }
+    if(!s_input_owned) set_focus_tree(s_home,false,0);
+    s_input_owned=1; statusbar_quiet(1,1); statusbar_fade(1);
+    if(!s_page->IsVisible()) { s_page->SetMetaAlpha(1.0f); s_page->Show(); }
+    static int drawn_mode=-1, drawn_sel=-1;
+    if(drawn_mode!=s_gf_mode||drawn_sel!=s_gf_sel) { gf_draw_prompt(); drawn_mode=s_gf_mode; drawn_sel=s_gf_sel; }
+    SceCtrlData pad; read_pad(&pad);
+    if(!s_gf_armed) { if(!pad.buttons) s_gf_armed=1; s_gf_old=pad.buttons; return 0; }
+    unsigned pressed=pad.buttons&~s_gf_old; s_gf_old=pad.buttons;
+    if(s_gf_mode!=3 && (pressed&(SCE_CTRL_UP|SCE_CTRL_DOWN))) { s_gf_sel=1-s_gf_sel; return 0; }
+    if(!(pressed&s_btn_ok)) return 0;
+    s_gf_armed=0;
+    if(s_gf_mode==3) { s_gf_mode=-1; s_gf_sel=1; drawn_mode=-1; return 0; }
+    if(s_gf_mode==2 && !s_gf_sel) { s_gf_mode=1; s_gf_sel=1; return 0; }
+    if(!gf_choose(s_gf_mode==1&&!s_gf_sel)) { s_gf_mode=3; return 0; }
+    s_gf_mode=0; gf_hide_prompt(); s_page->Hide(); s_page->SetMetaAlpha(0.0f);
+    return 0; // resume the ordinary boot path on the next frame
+}
+
 static int s_heap_step[6]; /* paf heap free (KB) at each boot step, logged once */
 static void frame(void *arg) {
     (void)arg;
@@ -7113,7 +7202,10 @@ static void frame(void *arg) {
     hide_bubbles("in frame");
     /* first boot: the lists, a moment after the home screen is up */
     static int frames, boot_done;
-    if (s_bubbles_hidden && !boot_done && ++frames >= 8) { /* was 30 frames */
+    if (!boot_done) {
+        if (frames < 8 && (!s_bubbles_hidden || ++frames < 8)) return;
+        if (!gf_gate() || !s_bubbles_hidden) return;
+        gf_hide_prompt();
         boot_done = 1;
         uint64_t t0 = now_us();
         s_heap_step[0] = heap_free_kb();
@@ -7386,9 +7478,11 @@ static void frame(void *arg) {
         s_cache_done = 0;
         start_cache_thread();
     }
-    if (s_ovr_refresh >= 0 && s_cache_done && s_icon_surf) { /* its new icon and card are made: drop the old one */
+    if (s_ovr_refresh >= 0 && s_cache_done) { /* its new icon and card are made: drop the old one */
+        for (int i = 0; s_pf && i < ICON_PF; i++)
+            if (s_pf[i].app == s_ovr_refresh) s_pf[i].app = -1;
         for (int i = 0; i < ICON_CACHE; i++)
-            if (s_icon_app[i] == s_ovr_refresh) s_icon_surf[i] = intrusive_ptr<graph::Surface>(), s_icon_app[i] = -1;
+            if (s_icon_surf && s_icon_app[i] == s_ovr_refresh) s_icon_surf[i] = intrusive_ptr<graph::Surface>(), s_icon_app[i] = -1;
         s_ovr_refresh = -1;
         lists_changed();
     }
@@ -7907,14 +8001,14 @@ static int card_from_icon(const char *path, uint8_t *card, int circle, int backi
 }
 static int s_cards_icon, s_bubbles_logged;
 /* an Adrenaline bubble (PSP / PS1 game): PSPEMU title ID, or ABM's boot file */
-static int is_bubble(int app) {
-    if (s_apps[app].system) return 0;
-    if (!sceClibStrncmp(s_apps[app].id, "PSPEMU", 6)) return 1;
+static int is_bubble(int app) { return !s_apps[app].system && bubble_id(s_apps[app].id); }
+static int bubble_id(const char *id) {
+    if (!sceClibStrncmp(id, "PSPEMU", 6)) return 1;
     char bb[64];
     SceIoStat st;
-    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.bin", s_apps[app].id);
+    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.bin", id);
     if (sceIoGetstat(bb, &st) >= 0) return 1;
-    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.inf", s_apps[app].id);
+    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.inf", id);
     return sceIoGetstat(bb, &st) >= 0;
 }
 /* ---------- PS1 bubbles: the game's own ICON0 (the case) ----------
@@ -8035,12 +8129,13 @@ static int ps1_extract(int app) {
 }
 /* Find the Adrenaline bubble's target. Match the whole extension once.
  * A positive result is a readable image or the category from a PBP. */
-static int bubble_platform(int app) {
+static int bubble_platform(int app) { return bubble_platform_id(s_apps[app].id); }
+static int bubble_platform_id(const char *id) {
     static const char *const f[] = {"ux0:app/%s/data/boot.bin", "ux0:app/%s/data/boot.inf"};
     static const char *const roots[] = {"ux0:pspemu", "uma0:pspemu", "imc0:pspemu"};
     char path[64], target[256];
     for (int i = 0; i < 2; i++) {
-        sceClibSnprintf(path, sizeof path, f[i], s_apps[app].id);
+        sceClibSnprintf(path, sizeof path, f[i], id);
         int n = 0;
         char *b = (char *)read_whole(path, &n, 8192);
         if (!b) continue;
@@ -8288,6 +8383,17 @@ static int ovr_fit(const char *dst, int bw, int bh, int pad) {
     if (px) sce_paf_free(px);
     return ok;
 }
+static void invalidate_game_icon(const char *id) {
+    static const char *const suffixes[] = {
+        "_round64e.png", "_round64e.gxt", "_r64.raw", "_xmb80i.png", "_xmb80i.gxt",
+        "_xmb160.png", "_xmb160.gxt", "_nocard", "_ps1i.png", "_notps1"
+    };
+    char path[64];
+    for (const char *suffix : suffixes) {
+        sceClibSnprintf(path, sizeof path, CACHE_DIR "%.9s%s", id, suffix);
+        sceIoRemove(path);
+    }
+}
 static void ovr_apply(void) {
     int app = s_ovr_app;
     if (app < 0 || app >= s_app_count) return;
@@ -8306,14 +8412,7 @@ static void ovr_apply(void) {
         xs_log("custom icon: %s refused (%d x %d; PNG up to 320 x 320, or as many pixels, e.g. 320 x 176)", s_ovr_src, w, h);
         return;
     }
-    char p[96];
-    static const char *const k_old[7] = {"%s_round64e.png", "%s_round64e.gxt", "%s_xmb80i.png", "%s_xmb80i.gxt", "%s_nocard", "%s_xmb160.png", "%s_xmb160.gxt"};
-    for (int k = 0; k < 7; k++) {
-        char f[32];
-        sceClibSnprintf(f, sizeof f, k_old[k], id);
-        sceClibSnprintf(p, sizeof p, CACHE_DIR "%s", f);
-        sceIoRemove(p);
-    }
+    invalidate_game_icon(id);
     s_apps[app].icon_failed = s_apps[app].card_failed = 0;
     s_ovr_refresh = app;
     char dst[64];
@@ -8471,16 +8570,9 @@ static void cache_game_icon(int i, char (&path)[64], char (&name)[32]) {
 /* Only derived files for this exact game. Leave custom/, override/, backgrounds
  * and the other titles alone. Recreate both styles without a global cache pass. */
 static void clear_game_icon(int app) {
-    static const char *const suffixes[] = {
-        "_round64e.png", "_round64e.gxt", "_r64.raw", "_xmb80i.png", "_xmb80i.gxt",
-        "_xmb160.png", "_xmb160.gxt", "_nocard", "_ps1i.png", "_notps1"
-    };
     char path[64], name[32];
     App *a = &s_apps[app];
-    for (const char *suffix : suffixes) {
-        sceClibSnprintf(path, sizeof path, CACHE_DIR "%.9s%s", a->id, suffix);
-        sceIoRemove(path);
-    }
+    invalidate_game_icon(a->id);
     int old_icon = a->icon_failed, old_card = a->card_failed;
     a->icon_failed = a->card_failed = 0;
     icon_src_path(app, path, sizeof path);
@@ -8714,6 +8806,9 @@ static void open_page(void) {
         return;
     }
     s_page->Hide(); /* shown once laid out (no icons piled in the middle) */
+    s_gf_panel = s_page->FindChild("gf_setup_panel");
+    for(int i=0;i<10;i++) { char id[24]; sceClibSnprintf(id,sizeof id,"gf_setup_%d",i); s_gf_lines[i]=(ui::Text *)s_page->FindChild(id); }
+    gf_hide_prompt();
     /* and see-through until the coldboot intro fades it in over the home
      * screen: it flashed over the black boot screen (video 0:40.2, user: bug) */
     s_page->SetMetaAlpha(0.0f);
@@ -8828,7 +8923,7 @@ static void plugin_start_cb(Plugin *plugin) {
     xs_stage("plugin started");
     s_plugin = plugin;
     xs_log("boot: plugin started, %s surface pool", surface_pool() ? "own" : "shared");
-    load_settings(); /* the wave key, before the home screen; loaded again at boot_done */
+    if (gf_marked() == 1 && gf_stat(GF_PENDING) == 0) load_settings(); /* only a known, committed configuration */
     wave_boot_apply(0.0f);
     open_page();
     s_layout_gen++;
