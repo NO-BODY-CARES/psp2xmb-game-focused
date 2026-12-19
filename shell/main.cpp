@@ -7113,12 +7113,13 @@ static void hide_boot_notice(void) {
 #include "gf_migration_io.h"
 
 /* One-time setup, before normal app scanning or configuration writes. */
-static ui::Widget *s_gf_panel;
+static ui::Widget *s_gf_panel, *s_gf_glow;
 static ui::Text *s_gf_lines[10];
 static int s_gf_mode = -1, s_gf_sel = 1, s_gf_armed;
 static unsigned s_gf_old;
 static void gf_hide_prompt(void) {
     if(s_gf_panel) s_gf_panel->Hide();
+    if(s_gf_glow) s_gf_glow->Hide();
     for(int i=0;i<10;i++) if(s_gf_lines[i]) s_gf_lines[i]->Hide();
 }
 static void gf_draw_prompt(void) {
@@ -7147,6 +7148,13 @@ static void gf_draw_prompt(void) {
         L"", L"Retry setup", L"", L"Confirm to retry", L""};
     const wchar_t *const *lines=s_gf_mode==1?migration:s_gf_mode==2?unknown:error;
     s_gf_panel->SetColor(0,0,0,0.96f); s_gf_panel->Show();
+    // Reuse the XMB row glow, behind the selected choice only.
+    if(s_gf_glow) {
+        int row=s_gf_mode==3?6:6+s_gf_sel;
+        s_gf_glow->SetPos(-180.0f, 200.0f-row*40.0f, 0.0f);
+        s_gf_glow->SetColor(1.0f,1.0f,1.0f,0.30f);
+        s_gf_glow->Show();
+    }
     for(int i=0;i<10;i++) {
         ui::Text *t=s_gf_lines[i];
         t->SetPos(0.0f, 200.0f-i*40.0f, 0.0f);
@@ -8807,6 +8815,7 @@ static void open_page(void) {
     }
     s_page->Hide(); /* shown once laid out (no icons piled in the middle) */
     s_gf_panel = s_page->FindChild("gf_setup_panel");
+    s_gf_glow = s_page->FindChild("gf_setup_glow");
     for(int i=0;i<10;i++) { char id[24]; sceClibSnprintf(id,sizeof id,"gf_setup_%d",i); s_gf_lines[i]=(ui::Text *)s_page->FindChild(id); }
     gf_hide_prompt();
     /* and see-through until the coldboot intro fades it in over the home

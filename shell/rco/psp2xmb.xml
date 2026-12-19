@@ -351,6 +351,9 @@
         <plane style="xmb_style_panel" id="gf_setup_panel">
           <layout_hint size="960, 544" />
         </plane>
+        <plane style="xmb_style_icon" texture="tex_row_glow" id="gf_setup_glow">
+          <layout_hint size="600, 34" />
+        </plane>
         <text style="xmb_style_opt" id="gf_setup_0">
           <layout_hint size="860, 40" />
         </text>
