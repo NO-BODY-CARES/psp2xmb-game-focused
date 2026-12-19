@@ -4,7 +4,8 @@ An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb
 
 ## Changes
 
-- Dedicated Vita, PSP, PS1 and Media categories with matching icons.
+- Dedicated Vita, PSP and PS1 categories with matching icons.
+- Consolidated existing media categories into a single Media category.
 - Automatic classification of supported Adrenaline game bubbles.
 - Improved folder artwork for Vita and Emulators, including console-specific icons where available.
 - Extended `names.txt` support to ROMs, allowing custom display names alongside existing application renaming support.
