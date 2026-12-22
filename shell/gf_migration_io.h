@@ -183,7 +183,7 @@ static int gf_detect(void) {
     char magic[4]; SceUID fd=sceIoOpen(APPS_CACHE,SCE_O_RDONLY,0);
     int n=fd>=0?sceIoRead(fd,magic,4):0; if(fd>=0) sceIoClose(fd);
     int original=n==4&&(!sceClibMemcmp(magic,"AXP2",4)||!sceClibMemcmp(magic,"AXP3",4));
-    int refined=n==4&&(!sceClibMemcmp(magic,"AXP4",4)||!sceClibMemcmp(magic,"AXP5",4));
+    int refined=n==4&&(!sceClibMemcmp(magic,"AXP4",4)||!sceClibMemcmp(magic,"AXP5",4)||!sceClibMemcmp(magic,"AXP6",4));
     if(original||refined) {
         // Corroborate using the generated listing. Contradictory/missing evidence asks once.
         Scratch a(32769); int len=gf_read(GF_DIR "apps.txt",a);

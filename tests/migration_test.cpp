@@ -53,7 +53,6 @@ static int sceIoDclose(int) { return closedir(dir); }
 struct Scratch { char *p; int n; explicit Scratch(int n):p((char*)malloc(n)),n(n){} ~Scratch(){free(p);} };
 static int bubble_id(const char *id) { return !strncmp(id,"PSPEMU",6); }
 static int bubble_platform_id(const char *id) { return !strcmp(id,"PSPEMU001")?3:!strcmp(id,"PSPEMU002")?2:0; }
-static int gf_platform(const char *id,void *) { return bubble_platform_id(id); }
 static void xs_log(const char *,...) {}
 #include "../shell/gf_migration_io.h"
 static void put(const char *p,const std::string &s) { std::ofstream f(path(p),std::ios::binary); f<<s; assert(f.good()); }

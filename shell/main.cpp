@@ -1639,7 +1639,7 @@ static void icons_boot_check(void);
  * ux0:app folder's name and modified time; while nothing was installed,
  * updated or removed, boot reads that one file instead of 54 param.sfo files */
 #define APPS_CACHE "ux0:data/psp2xmb/apps.bin"
-#define APPS_CACHE_MAGIC 0x35505841u /* AXP5: rebuild once for Game Focused */
+#define APPS_CACHE_MAGIC 0x36505841u /* AXP6: App layout changed (dev field), AXP5 caches incompatible */
 static uint32_t apps_key(void) {
     uint32_t h = 2166136261u;
     /* ux0:patch too: a game update changes the version shown (issue #10) */
