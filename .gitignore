@@ -2,3 +2,6 @@ build/
 .toolchain/
 *.log
 assets/ps3_icons/src/
+
+__pycache__/
+*.pyc

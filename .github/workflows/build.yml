@@ -35,6 +35,11 @@ jobs:
             cp "$VITASDK"/arm-vita-eabi/lib/libScePaf*.a .toolchain/paf-install/lib/ 2>/dev/null || true
           fi
 
+      - name: Configuration migration tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tests/migration_test.cpp shell/gf_migration.cpp -o /tmp/gf-migration-test
+          /tmp/gf-migration-test
+
       - name: Build
         run: |
           export PATH=$PWD/.toolchain/psp2cxml-tool/mbuild:$PATH

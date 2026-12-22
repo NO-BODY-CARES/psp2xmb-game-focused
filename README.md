@@ -2,26 +2,24 @@
   <img src="docs/logo.png" width="80%" alt="psp2xmb">
 </h1>
 
-<p align="center"><b>The PS3 XrossMediaBar, living inside your PS Vita's home screen.</b></p>
+<p align="center"><b>PSP2XMB - Game Focused</b></p>
+
+<p align="center"><b>An unofficial modification of <a href="https://github.com/originalflava/psp2xmb">psp2xmb</a>, based on v0.4.1, organized around Vita, PSP and PS1 games.</b></p>
 
 <p align="center">
-  <a href="https://github.com/originalflava/psp2xmb/releases/latest">Download</a> ·
-  <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
+  <a href="#changes-from-upstream">Changes from upstream</a> ·
   <a href="#custom-icons">Custom icons</a> ·
+  <a href="#installation">Installation</a> ·
   <a href="#troubleshooting--bug-reports">Bug reports</a>
 </p>
 
 psp2xmb is a taiHEN plugin that turns the LiveArea home screen into a PS3-style XMB: categories across, your games and apps down, the wave rolling behind it all. It runs inside SceShell itself, so it's there every time you press PS, and Sony's system keeps running everything underneath: the quick menu, the app switcher, LiveAreas, notifications and every Sony app.
 
 <p align="center">
-  <img src="docs/screenshots/xmb_game.png" width="49%" alt="psp2xmb: the Game category on the PS3 Black wave">
-  <img src="docs/screenshots/xmb_sunset.png" width="49%" alt="psp2xmb: the Game category on a custom orange wave">
+  <img src="docs/screenshots/refined-vita.png" width="48%">
+  <img src="docs/screenshots/refined-emulators.png" width="48%">
 </p>
-
-> Tested on **PS Vita 2000 (Slim), firmware 3.65 with Enso**.
->
-> On my Vita (46 apps), the XMB is ready about 1.7 s after the home screen appears at boot, and reading the apps takes about 0.6 s. These are my readings; yours will vary with how many apps you have.
 
 ---
 
@@ -50,7 +48,7 @@ psp2xmb is a taiHEN plugin that turns the LiveArea home screen into a PS3-style 
 - **X button**: starts the game straight away (no LiveArea), or opens its LiveArea first. With X set to start, Triangle > **Open LiveArea** still gets you there.
 
 ### Categories
-- **Eight built in**: Settings, Photo, Music, Video, Game, Network, Utilities, Emulators. Your apps are filed into them automatically.
+- **Eight built in**: Settings, Media, PS1, PSP, Vita, Network, Utilities, Emulators. Your apps are filed into them automatically. Photos, Camera, Music and Videos route to Media; native games and uncategorized apps route to Vita.
 - **Show / Hide Categories**: turn off the ones you don't use.
 - **Arrange categories**: pick up a category and carry it to a new spot. You can also set Select to open it.
 - **Custom categories** (up to 4): create, rename, reorder and delete them, give each its own icon, and pick which apps go in.
@@ -62,7 +60,7 @@ psp2xmb is a taiHEN plugin that turns the LiveArea home screen into a PS3-style 
 - **Move** (Square, or Triangle > **Move to...**): pick up an app or folder. Left/Right carries it to another category; Up/Down puts it where you want. Sort: Manual keeps that order.
 - **Folders** (up to 48): Triangle > **Move to Folder...** creates one or adds to one. Rename, delete or sort them from their own Triangle menu.
 - **Hide**: hidden apps come back from XMB Settings > Hidden apps.
-- **Rename**: put `TITLEID=Name` lines in `ux0:data/psp2xmb/names.txt` (for example `PSPEMU007=Policenauts`).
+- **Rename**: put `TITLEID=Name` lines in `ux0:data/psp2xmb/names.txt` (for example `PSPEMU007=Policenauts`). Names also apply to ROMs.
 - **Delete**: the app and its data, after pressing it a second time to confirm.
 - **Information**: title, title ID, version and location.
 - **Your own icon** per game or app: see [Custom icons](#custom-icons).
@@ -117,97 +115,46 @@ Everything is in **Settings → XMB Settings**, in PS3-style submenus:
 
 ### Built to stay out of the way
 - **Small memory footprint**: psp2xmb measures its own memory and never holds LiveArea textures. File reads and icon conversion run off the UI thread.
-- **Icons load as you scroll**, a few at a time, from a small cache in `ux0:data/psp2xmb/cache/` that updates itself.
+- **Icons load as you scroll**, a few at a time, from a small cache in `ux0:data/psp2xmb/cache/` that updates itself. Background icon work pauses while you press buttons.
 - **The quick menu, app switcher, LiveAreas and every Sony app keep working.**
 - **Boot guard**: if a boot ever fails, psp2xmb turns itself off for the next boot, so your Vita always comes back. Hold **L** while booting to skip plugins entirely.
 
 ---
 
-## Install
+## Changes from upstream
 
-1. Download `psp2xmb-v<version>.zip` from the [latest release](https://github.com/originalflava/psp2xmb/releases/latest).
-2. Copy its `ur0` folder onto your Vita's `ur0:`. You should end up with:
-   ```
-   ur0:tai/psp2xmb.suprx
-   ur0:data/psp2xmb/psp2xmb.rco
-   ur0:data/psp2xmb/icons/
-   ur0:data/psp2xmb/sounds/
-   ```
-3. Add the plugin under `*main` in `ur0:tai/config.txt`:
-   ```
-   *main
-   ur0:tai/psp2xmb.suprx
-   ```
-4. Reboot.
+PSP2XMB - Game Focused is a modification of original PSP2XMB v0.4.1. The differences are:
 
-**Updating**: replace `psp2xmb.suprx` and `psp2xmb.rco`. The release notes say when the `icons` folder changed too. Don't delete `ux0:data/psp2xmb/`: your settings, folders and icons live there.
-
-**Tip:** psp2xmb works nicely with NoLockScreen (`ur0:tai/nolockscreen.suprx`): wake the Vita and you land straight on the XMB.
-
-### Uninstall
-Remove the `ur0:tai/psp2xmb.suprx` line from `config.txt` and reboot. Your settings stay in `ux0:data/psp2xmb/` in case you come back.
+- **Dedicated Vita, PSP and PS1 categories** with matching icons, replacing the original Photo, Music, Video and Game categories.
+- **Media** consolidates photos, camera, music and video into one category.
+- **Automatic classification** of supported Adrenaline game bubbles (PSP ISO/CSO/PBP, PS1 PBP with CATEGORY:ME), including nonstandard title IDs and ms0/ux0/uma0/imc0 resolution through ABM boot files.
+- **Extended `names.txt` support** to ROMs as well as installed apps.
+- **Gaming-first default category order**: Vita, PSP, PS1, Emulators, Media, Utilities, Network, Settings, then custom categories.
+- **One-time configuration migration** for existing PSP2XMB installations, with backup and rollback.
+- **Triangle → Change Icon → Refresh icon** rebuilds cached artwork without removing its saved override; **Default icon** removes the override and refreshes the cache.
+- Adrenaline games require individual bubbles; direct library scanning is not included.
 
 ---
 
-## Custom icons
+## Installation
 
-All icons are **PNG**, ideally with a transparent background. For the PS3 look, use a white logo, centred, with a little empty space around it.
+Install the original v0.4.1 release first if PSP2XMB is not already installed. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
 
-| What | Where | Size |
-|---|---|---|
-| Built-in category | `ux0:data/psp2xmb/theme/tex_<name>.png` | 96 x 96 (max 128 x 128) |
-| Custom category | `ux0:data/psp2xmb/custom/category<N>.png` | 96 x 96 (max 128 x 128, 128 KB) |
-| Game or app | any PNG in `ux0:data/psp2xmb/custom/` | up to 320 x 320 (or as many pixels) |
-| ROM | `<rom name>.png` next to the ROM | max 256 x 256, 256 KB |
-| Console folder | `ux0:data/psp2xmb/custom/console/<Console>.png` | max 256 x 256, 256 KB |
+The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Install both together. Restore the backed-up binaries and configuration to roll back.
 
-### The 8 built-in categories
+On first use with an original configuration, choose **Migrate configuration** to reorganize recognized PSP/PS1 bubbles (including those in folders or custom categories) and consolidate media, or **Keep configuration and reorganize manually**. Both choices back up configuration files to `ux0:data/psp2xmb/backup/`; a full manual backup is still recommended. If you have not made one, choose manual reorganization. Existing Game Focused configurations are not migrated again.
 
-1. Turn on **XMB Settings > Theme > Icons: Theme folder**.
-2. Put your PNGs in `ux0:data/psp2xmb/theme/` (or `ur0:data/psp2xmb/theme/`), named like this:
+### Custom themes
 
-| Category | File |
-|---|---|
-| Settings | `tex_system.png` |
-| Photo | `tex_photo.png` |
-| Music | `tex_music.png` |
-| Video | `tex_video.png` |
-| Game | `tex_game.png` |
-| Network | `tex_network.png` |
-| Utilities | `tex_utilities.png` |
-| Emulators | `tex_emulators.png` |
+Rename `tex_game.png` to `tex_vita.png` and `tex_photo.png` to `tex_media.png` if you want to retain those theme icons. Music and Video no longer have separate icons; PSP and PS1 use `tex_psp.png` and `tex_ps1.png`. The same applies to `.32bit.png` files in either theme directory. No theme files are renamed automatically.
 
-- The icon is drawn at 96 px when selected and 66 px otherwise.
-- You don't need all 8: a category without a file keeps its PS3 icon.
-- Switching back to **Icons: PS3** brings the PS3 icons back after a restart.
+### Optional artwork
 
-### Custom categories
+Custom console icons and a Ports category icon are available separately in [Releases](../../releases).
 
-1. Put a PNG at `ux0:data/psp2xmb/custom/category<N>.png`.
-2. Press Triangle on the category > **Icon**. The menu shows the file name it wants, for example **Own PNG (category2.png)**, so you know which number is which.
+Copy the `custom/` folder to `ux0:data/psp2xmb/`.
 
-N is the category's own number (1 to 4), given when you create it. It stays the same when you move or rename the category. Anything over the size limit falls back to the Game icon.
-
-### Games and apps
-
-Put PNGs in `ux0:data/psp2xmb/custom/`, then press Triangle on a game or app > **Change Icon...** and pick one. **Default icon** puts its own back.
-
-- A wide PNG (3:2 or wider, e.g. 320 x 176) fills the whole card in PS3 Style; a square one sits on the dark card.
-- Sony's apps keep their PS3 icons. Apps and ROMs without an icon of their own show their category's icon.
-- Icons load in the background while you scroll, and the background icon work waits while you press buttons.
-
-### ROMs
-
-Put a PNG with the same name next to the ROM: `ux0:roms/SNES/Chrono Trigger (USA).png` for `Chrono Trigger (USA).sfc`. For a ScummVM or RPG Maker game, name it after the game's folder.
-
-- It's shrunk to a 64 px icon in the background, so it shows a few seconds after boot.
-- A changed PNG is picked up at the next boot.
-
-### Console folders under Emulators
-
-Put `ux0:data/psp2xmb/custom/console/<Console>.png`, named as the folder shows it (`SNES.png`, `Game Boy Advance.png`, `Mega Drive.png`...).
-
-Without one, RetroArch's own XMB icon is used when RetroArch's assets are installed (`ux0:data/retroarch/assets/xmb/monochrome/png/`), otherwise the folder icon.
+Change the digit in `category1.png` (1-4) to match the custom category slot assigned to Ports, then select the custom PNG through the category's icon menu.
 
 ---
 
@@ -229,7 +176,7 @@ Without one, RetroArch's own XMB icon is used when RetroArch's assets are instal
 
 ## Troubleshooting & Bug Reports
 
-Turn on **Debug log** (**Settings → XMB Settings → Display → Debug log**), reproduce the bug, and attach `ur0:data/psp2xmb/psp2xmb.log` to a [GitHub issue](https://github.com/originalflava/psp2xmb/issues).
+Turn on **Debug log** (**Settings → XMB Settings → Display > Debug log**), reproduce the bug, and attach `ur0:data/psp2xmb/psp2xmb.log` to a [GitHub issue](https://github.com/originalflava/psp2xmb/issues).
 
 - With Debug log off, psp2xmb still writes boot information and every error, so there's always something to go on.
 - If the Vita crashed and rebooted, the log of that session is kept as `ur0:data/psp2xmb/psp2xmb.old.log`. Attach that one too.
@@ -242,17 +189,12 @@ Turn on **Debug log** (**Settings → XMB Settings → Display → Debug log**),
 
 ## Building
 
-You need Docker. The build runs in the `vitasdk/vitasdk` image; `tools/setup_paf.sh` installs the ScePaf headers and the RCO compiler.
-
-```
-bash scripts/build.sh
-```
-
-The output goes to `build/shell/`: `psp2xmb.suprx`, `psp2xmb.rco`, and `icons/`. CI builds the same thing on every push.
+Use Docker and the ScePaf/RCO toolchain described in [the upstream documentation](README-UPSTREAM.md), then run `bash scripts/build.sh` from the repository root. Output is in `build/shell/`.
 
 The icon textures are already in the repo. To remake them (`tools/ps3_icons.py`), you also need `psp2gxt.exe` from Sony's SDK, which isn't included.
 
 ## Credits
 
-- Wave parameter layout from [psp2wpp](https://github.com/Princess-of-Sleeping/psp2wpp) by Princess-of-Sleeping (MIT).
-- Built with [VitaSDK](https://vitasdk.org) and taiHEN.
+Original PSP2XMB by [originalflava](https://github.com/originalflava/psp2xmb). Wave parameters from [psp2wpp](https://github.com/Princess-of-Sleeping/psp2wpp). Built with VitaSDK and taiHEN. Modifications developed with AI assistance.
+
+See [upstream documentation](README-UPSTREAM.md) for original features and configuration.
