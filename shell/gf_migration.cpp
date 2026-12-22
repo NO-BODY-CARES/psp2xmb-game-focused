@@ -28,8 +28,8 @@ bool id_ok(const char *p) { for(int i=0;i<9;i++) if((unsigned char)p[i]<=32) ret
 /* Decimal fields in state.txt, unlike the one-character settings/category IDs. */
 bool number(const Line &l,int &i,int &v) { v=0; int start=i; while(i<l.n && l.p[i]>='0' && l.p[i]<='9') { if(v>1000000) return false; v=v*10+l.p[i++]-'0'; } return i>start; }
 bool space(const Line &l,int &i) { return i<l.n && l.p[i++]==' '; }
-bool folder(const Line &l,int &id,int &c,int &pos) { int i=2; if(!number(l,i,id)||!space(l,i)) return false; pos=i; return number(l,i,c)&&i-pos==(c>=10?2:1)&&space(l,i)&&i<l.n&&id>=1&&id<=48&&c>=0&&c<12; }
-bool member(const Line &l,int &id) { int i=11; return l.n>=13&&id_ok(l.p+2)&&space(l,i)&&number(l,i,id)&&i==l.n&&id>=1&&id<=48; }
+bool folder(const Line &l,int &id,int &c,int &pos) { int i=2; if(!number(l,i,id)||!space(l,i)) return false; pos=i; return number(l,i,c)&&i-pos==(c>=10?2:1)&&space(l,i)&&i<l.n&&id>=1&&id<=GF_MAX_FOLDERS&&c>=0&&c<12; }
+bool member(const Line &l,int &id) { int i=11; return l.n>=13&&id_ok(l.p+2)&&space(l,i)&&number(l,i,id)&&i==l.n&&id>=1&&id<=GF_MAX_FOLDERS; }
 }
 int gf_settings(const char *src,char *out,int cap) {
     Out o(out,cap);
@@ -71,7 +71,7 @@ int gf_state(const char *src,char *out,int cap,GfPlatform f,void *ctx) {
     if(c>=10) { if(!o.ch('1')||!o.ch('0'+c-10)) return -1; }
     else if(!o.ch(media('0'+c))) return -1;
     if(!o.text(" 0\n")) return -1;
-    int removed[49]={}, kept[49]={}; bool defined[49]={};
+    int removed[GF_MAX_FOLDERS+1]={}, kept[GF_MAX_FOLDERS+1]={}; bool defined[GF_MAX_FOLDERS+1]={};
     for(const char *p=src+first.raw;*p;) {
         Line l(p); p+=l.raw; int id,fc,pos;
         if(l.starts("F ")) { if(!folder(l,id,fc,pos)||defined[id]) return -1; defined[id]=true; }

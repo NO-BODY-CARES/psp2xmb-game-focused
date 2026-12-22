@@ -506,7 +506,7 @@ static int s_carry_cat;        /* its category when picked up */
  * Ids must stay below 63: FOLDER_CFG and ENTRY_FOLDER sit under ENTRY_CFG(0).
  * s_folder_id is indexed like s_apps: anything that rebuilds s_apps must
  * call load_state() again (it reads the assignments by title ID). */
-#define MAX_FOLDERS 48
+#define MAX_FOLDERS GF_MAX_FOLDERS
 static_assert(MAX_FOLDERS + 1 < 64, "folder ids (and FOLDER_CFG) must stay under ENTRY_CFG(0)");
 #define FOLDER_NAME 32
 static uint8_t *s_folder_id; /* s_app_cap entries, with s_apps */
@@ -712,8 +712,8 @@ static int count_dirs(const char *base) {
 #define CAT_EMULATORS 7
 static int is_bubble(int app);
 static int bubble_platform(int app);
-static int bubble_id(const char *id);
-static int bubble_platform_id(const char *id);
+static int bubble_id(const char *id, int dev);
+static int bubble_platform_id(const char *id, int dev);
 static int homebrew_cat(int app, const char *id, const wchar_t *t) {
     static const char *const emu[] = {"retroarch", "adrenaline", "mgba", "gpsp", "ppsspp", "daedalus", "emu", "snes",
                                       "pcsx", "fceu", "gambatte", "yabause", "scummvm", "mame", "fba", "neogeo",
@@ -2422,7 +2422,7 @@ static void layout_items(void) {
         for (int k = 0; k < ITEM_SLOTS; k++)
             if (ph[k]) set_ph(k), n++;
         static int logged;
-        if (n && logged++ < 2) xs_log("icons: %d rows without their own icon show the category icon at 128 px", n);
+        if (n && logged++ < 2) xs_log("icons: %d rows without their own icon share the category texture", n);
     }
     static uint64_t fade_t[ITEM_SLOTS]; /* PS3: a freshly read icon fades in over 150 ms */
     static int fading;
@@ -4062,10 +4062,11 @@ static void rescan_if_installed(void) {
     int nu = count_dirs("ur0:app");
     char card[10];
     gro0_id(card);
-    if (n >= 0 && n == s_ux0_dirs && (nu < 0 || nu == s_ur0_dirs) && !sceClibStrncmp(card, s_gro0_id, 10)) return;
+    if (n >= 0 && n == s_ux0_dirs && (nu < 0 || nu == s_ur0_dirs) && !sceClibStrncmp(card, s_gro0_id, 10)) { s_rescan_pending = 0; return; }
     if (n < 0) return;
     if (!s_cache_done) { /* the icon pass is running (it can run all session): stop it, rescan after */
-        s_cache_stop = 1, s_rescan_pending = 1;
+        if (s_clear_active < 0) s_cache_stop = 1;
+        s_rescan_pending = 1;
         static int logged;
         if (logged++ < 3) xs_log("apps: install seen while the icon pass ran, pass stopped for the rescan");
         return;
@@ -8335,14 +8336,14 @@ static int card_from_icon(const char *path, uint8_t *card, int circle, int backi
 }
 static int s_cards_icon, s_bubbles_logged;
 /* an Adrenaline bubble (PSP / PS1 game): PSPEMU title ID, or ABM's boot file */
-static int is_bubble(int app) { return !s_apps[app].system && bubble_id(s_apps[app].id); }
-static int bubble_id(const char *id) {
+static int is_bubble(int app) { return !s_apps[app].system && bubble_id(s_apps[app].id, s_apps[app].dev); }
+static int bubble_id(const char *id, int dev) {
     if (!sceClibStrncmp(id, "PSPEMU", 6)) return 1;
     char bb[64];
     SceIoStat st;
-    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.bin", id);
+    sceClibSnprintf(bb, sizeof bb, "%s/%s/data/boot.bin", k_app_dirs[dev > 2 ? 0 : dev], id);
     if (sceIoGetstat(bb, &st) >= 0) return 1;
-    sceClibSnprintf(bb, sizeof bb, "ux0:app/%s/data/boot.inf", id);
+    sceClibSnprintf(bb, sizeof bb, "%s/%s/data/boot.inf", k_app_dirs[dev > 2 ? 0 : dev], id);
     return sceIoGetstat(bb, &st) >= 0;
 }
 /* ---------- PS1 bubbles: the game's own ICON0 (the case) ----------
@@ -8351,6 +8352,47 @@ static int bubble_id(const char *id) {
  * boot.inf) names that file: its first "<dev>:/...pbp" text. CATEGORY "ME" in
  * its PARAM.SFO = PS1. ICON0 is a PNG in the PBP, copied as it is to
  * CACHE_DIR <id>_ps1i.png; both styles show it uncut. Cache thread only. */
+static int bubble_pbp(int app, char *out, int size) {
+    static const char *const f[2] = {"%s/%s/data/boot.bin", "%s/%s/data/boot.inf"};
+    char p[64];
+    for (int i = 0; i < 2; i++) {
+        sceClibSnprintf(p, sizeof p, f[i], k_app_dirs[s_apps[app].dev > 2 ? 0 : s_apps[app].dev], s_apps[app].id);
+        int n = 0;
+        char *b = (char *)read_whole(p, &n, 8192);
+        if (!b) continue;
+        int found = 0;
+        for (int k = 0; k + 5 < n && !found; k++) {
+            if (b[k] < 'a' || b[k] > 'z') continue;
+            int d = k;
+            while (d < n && d - k < 5 && b[d] >= 'a' && b[d] <= 'z') d++;
+            while (d < n && d - k < 6 && b[d] >= '0' && b[d] <= '9') d++;
+            if (d >= n || b[d] != ':' || (k && b[k - 1] >= 'a' && b[k - 1] <= 'z')) continue;
+            int e = d;
+            while (e < n && b[e] && b[e] != '\r' && b[e] != '\n' && b[e] != '"') e++;
+            int len = e - k;
+            if (len < 8 || len > 200) continue;
+            const char *x = b + e - 4;
+            if (x[0] != '.' || (x[1] | 32) != 'p' || (x[2] | 32) != 'b' || (x[3] | 32) != 'p') continue;
+            /* ms0: is Adrenaline's memory stick: ux0:pspemu (or uma0 / imc0) */
+            const char *rest = b + d + 1;
+            int rl = e - d - 1;
+            static const char *const roots[3] = {"ux0:pspemu", "uma0:pspemu", "imc0:pspemu"};
+            SceIoStat st;
+            if (d - k == 3 && !sceClibMemcmp(b + k, "ms0", 3)) {
+                for (int r = 0; r < 3 && !found; r++) {
+                    sceClibSnprintf(out, size, "%s%s%.*s", roots[r], *rest == '/' ? "" : "/", rl, rest);
+                    found = sceIoGetstat(out, &st) >= 0;
+                }
+            } else {
+                sceClibSnprintf(out, size, "%.*s", len, b + k);
+                found = sceIoGetstat(out, &st) >= 0;
+            }
+        }
+        sce_paf_free(b);
+        if (found) return 1;
+    }
+    return 0;
+}
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 /* Shared read-only metadata parser. The classification never depends on ICON0. */
 static int pbp_platform(SceUID fd, uint32_t *icon) {
@@ -8386,7 +8428,7 @@ static int pbp_platform(SceUID fd, uint32_t *icon) {
     return category;
 }
 static void pbp_copy(SceUID fd, uint32_t off, uint32_t end, const char *to) {
-    if (end <= off || end - off > 512 * 1024) return;
+    if (end <= off || end - off < 8 || end - off > 512 * 1024) return;
     uint8_t *b = (uint8_t *)sce_paf_malloc(end - off);
     if (!b) return;
     sceIoLseek(fd, off, SCE_SEEK_SET);
@@ -8397,87 +8439,38 @@ static int s_ps1_logged;
 /* 1: a PS1 bubble; its ICON0 in the cache */
 static int ps1_extract(int app) {
     if (!is_bubble(app)) return 0;
-    char icon[64];
+    char icon[64], pbp[200];
     sceClibSnprintf(icon, sizeof icon, CACHE_DIR "%s_ps1i.png", s_apps[app].id);
     SceIoStat st;
     if (sceIoGetstat(icon, &st) >= 0) return 1;
     char no[64]; /* checked before, not PS1: an empty marker, so its boot file is read once, not every boot */
     sceClibSnprintf(no, sizeof no, CACHE_DIR "%s_notps1", s_apps[app].id);
     if (sceIoGetstat(no, &st) >= 0) return 0;
-    int cat = bubble_platform(app);
-    if (cat != CAT_PS1) {
-        if (s_ps1_logged++ < 12) xs_log("ps1: %s: not PS1 (PSP)", s_apps[app].id);
+    if (!bubble_pbp(app, pbp, sizeof pbp)) {
+        if (s_ps1_logged++ < 12) xs_log("ps1: %s: no .pbp named in its data/boot.bin or boot.inf (PSP ISO, or not found), remembered", s_apps[app].id);
         write_file(no, "", 0);
         return 0;
     }
-    /* Re-open the target PBP to extract ICON0 */
-    static const char *const f[] = {"ux0:app/%s/data/boot.bin", "ux0:app/%s/data/boot.inf"};
-    char target[256];
-    int found = 0;
-    for (int i = 0; i < 2 && !found; i++) {
-        char path[64];
-        sceClibSnprintf(path, sizeof path, f[i], s_apps[app].id);
-        int n = 0;
-        char *b = (char *)read_whole(path, &n, 8192);
-        if (!b) continue;
-        for (int k = 0; k + 5 < n && !found; k++) {
-            if (b[k] < 'a' || b[k] > 'z') continue;
-            int d = k;
-            while (d < n && d - k < 5 && b[d] >= 'a' && b[d] <= 'z') d++;
-            while (d < n && d - k < 6 && b[d] >= '0' && b[d] <= '9') d++;
-            if (d >= n || b[d] != ':') continue;
-            int e = d;
-            while (e < n && b[e] && b[e] != '\r' && b[e] != '\n' && b[e] != '"') e++;
-            int len = e - k;
-            if (len < 8 || len >= (int)sizeof target) continue;
-            const char *x = b + e - 4;
-            if (x[0] != '.') continue;
-            int iso = ((x[1] | 32) == 'i' || (x[1] | 32) == 'c') && (x[2] | 32) == 's' && (x[3] | 32) == 'o';
-            if (!iso && !((x[1] | 32) == 'p' && (x[2] | 32) == 'b' && (x[3] | 32) == 'p')) continue;
-            const char *rest = b + d + 1;
-            int rl = e - d - 1;
-            int ms = d - k == 3 && !sceClibMemcmp(b + k, "ms0", 3);
-            static const char *const roots[3] = {"ux0:pspemu", "uma0:pspemu", "imc0:pspemu"};
-            SceIoStat stt;
-            if (ms) {
-                for (int r = 0; r < 3 && !found; r++) {
-                    sceClibSnprintf(target, sizeof target, "%s%s%.*s", roots[r], *rest == '/' ? "" : "/", rl, rest);
-                    found = sceIoGetstat(target, &stt) >= 0 && SCE_S_ISREG(stt.st_mode) && stt.st_size > 0;
-                }
-            } else {
-                sceClibSnprintf(target, sizeof target, "%.*s", len, b + k);
-                found = sceIoGetstat(target, &stt) >= 0 && SCE_S_ISREG(stt.st_mode) && stt.st_size > 0;
-            }
-        }
-        sce_paf_free(b);
-    }
-    if (!found) {
-        if (s_ps1_logged++ < 12) xs_log("ps1: %s: no .pbp named in boot.bin/boot.inf", s_apps[app].id);
-        write_file(no, "", 0);
-        return 0;
-    }
-    SceUID fd = sceIoOpen(target, SCE_O_RDONLY, 0);
+    SceUID fd = sceIoOpen(pbp, SCE_O_RDONLY, 0);
     if (fd < 0) return 0;
     uint32_t bounds[2];
-    if (pbp_platform(fd, bounds) != CAT_PS1) {
-        sceIoClose(fd);
-        write_file(no, "", 0);
-        return 0;
-    }
-    pbp_copy(fd, bounds[0], bounds[1], icon);
+    int ps1 = pbp_platform(fd, bounds) == CAT_PS1;
+    if (ps1) pbp_copy(fd, bounds[0], bounds[1], icon);
     sceIoClose(fd);
-    if (s_ps1_logged++ < 12) xs_log("ps1: %s: PS1, ICON0 copied", s_apps[app].id);
-    return sceIoGetstat(icon, &st) >= 0;
+    if (!ps1) write_file(no, "", 0);
+    if (s_ps1_logged++ < 12)
+        xs_log("ps1: %s -> %s: %s", s_apps[app].id, pbp, ps1 ? (sceIoGetstat(icon, &st) >= 0 ? "PS1, ICON0 copied" : "PS1, no ICON0 in it") : "PS1 not confirmed");
+    return ps1 && sceIoGetstat(icon, &st) >= 0;
 }
 /* Find the Adrenaline bubble's target. Match the whole extension once.
  * A positive result is a readable image or the category from a PBP. */
-static int bubble_platform(int app) { return bubble_platform_id(s_apps[app].id); }
-static int bubble_platform_id(const char *id) {
-    static const char *const f[] = {"ux0:app/%s/data/boot.bin", "ux0:app/%s/data/boot.inf"};
+static int bubble_platform(int app) { return bubble_platform_id(s_apps[app].id, s_apps[app].dev); }
+static int bubble_platform_id(const char *id, int dev) {
+    static const char *const f[] = {"%s/%s/data/boot.bin", "%s/%s/data/boot.inf"};
     static const char *const roots[] = {"ux0:pspemu", "uma0:pspemu", "imc0:pspemu"};
     char path[64], target[256];
     for (int i = 0; i < 2; i++) {
-        sceClibSnprintf(path, sizeof path, f[i], id);
+        sceClibSnprintf(path, sizeof path, f[i], k_app_dirs[dev > 2 ? 0 : dev], id);
         int n = 0;
         char *b = (char *)read_whole(path, &n, 8192);
         if (!b) continue;
@@ -8961,7 +8954,7 @@ static void process_icon_clear(void) {
         s_cache_done = 1;
         return;
     }
-    if (!s_clear_count || !s_cache_done || !s_xmb_front || s_ovr_pending) return;
+    if (!s_clear_count || !s_cache_done || !s_xmb_front || s_ovr_pending || s_rescan_pending) return;
     const char *id = s_clear_ids[--s_clear_count];
     for (int i = 0; i < s_app_count; i++) {
         if (s_apps[i].system || sceClibMemcmp(s_apps[i].id, id, 10)) continue;
@@ -9075,12 +9068,6 @@ static void start_cache_thread(void) {
 /* Decoding from a paf file, as QuickMenuReborn loads its textures (decoding
  * from a memory buffer crashed). Runs on paf's main thread once the home
  * screen is up, not during plugin start. */
-/* PS3 icons: the rco holds them at 64 px (16 KB each, all 8 resident);
- * the SELECTED category alone gets its 96 px copy from
- * ur0:data/psp2xmb/icons/ (+36 KB, our own pool only), swapped in once the
- * bar has rested on it for 10 frames, the 64 px one put back on the old */
-static const char *const k_cat_hd[NCAT_FIXED] = {"cat_settings", "cat_media", "cat_ps1", "cat_psp",
-                                                 "cat_vita", "cat_network", "cat_utilities", "cat_emulators"};
 /* user: the rco's 64 px DXT5 focus glow, stretched ~2x, showed bands and blocks.
  * A 64 px PNG from the icons folder replaces it once, well after boot (the rco
  * stays as it is: a new glow inside the rco kept the Vita on the PS logo).
@@ -9104,47 +9091,17 @@ static void glow_update(void) {
     xs_log("glow: PNG focus glow on (%s, %d x %d)", path, (int)surf->GetWidth(), (int)surf->GetHeight());
 }
 static void cat_hd_update(void) {
-    static int hd = -1, want = -1, rest, failed;
-    if (s_icon_set || !s_theme_loaded || failed > 3) return;
-    if (!s_cat_lo) {
-        s_cat_lo = (intrusive_ptr<graph::Surface> *)sce_paf_malloc(sizeof *s_cat_lo * NCAT_FIXED);
-        if (!s_cat_lo) {
-            failed = 99;
-            return;
-        }
-        sce_paf_memset(s_cat_lo, 0, sizeof *s_cat_lo * NCAT_FIXED);
-        for (int i = 0; i < NCAT_FIXED; i++)
-            if (s_cat[i]) s_cat[i]->GetTexture(s_cat_lo[i]);
-    }
-    int c = s_selected < NCAT_FIXED ? s_selected : -1;
-    if (c != want) want = c, rest = 0;
-    if (want == hd || ++rest < 10) return;
-    if (hd >= 0 && s_cat[hd] && s_cat_lo[hd].get()) s_cat[hd]->SetTexture(s_cat_lo[hd]), s_cat_hd_gen++; /* the 96 px one is freed */
-    hd = want;
-    if (hd < 0 || !s_cat[hd]) return;
-    char path[80];
-    intrusive_ptr<graph::Surface> surf;
-    graph::SurfacePool *pool = s_plugin ? s_plugin->surface_pool : NULL; /* never SceShell's shared pool */
-    int32_t err = 0;
-    static int gxt_bad; /* paf refused a .gxt file once: PNGs from then on */
-    for (int g = gxt_bad ? 1 : 0; g < 2 && !surf.get(); g++) { /* user: the 128 px DXT5 .gxt (16 KB, the 96 px PNG is 36 KB), else the PNG */
-        sceClibSnprintf(path, sizeof path, "ur0:data/psp2xmb/icons/%s.%s", k_cat_hd[hd], g ? "png" : "gxt");
-        err = 0;
-        common::SharedPtr<LocalFile> file = LocalFile::Open(path, SCE_O_RDONLY, 0, &err);
-        if (pool && err >= 0 && file.get()) surf = graph::Surface::Load(pool, *reinterpret_cast<common::SharedPtr<File> *>(&file));
-        if (!g && !surf.get() && err >= 0) gxt_bad = 1, xs_log("icons: paf did not load %s, the PNGs instead", path);
-        s_cat_hd_gxt = !g && surf.get();
-    }
-    if (!surf.get()) {
-        failed++;
-        if (err < 0) failed = 99; /* not on the card: no retries (reported once at boot by icons_boot_check) */
-        else xs_log("icons: %s.png not loaded (0x%08X), using built-in", k_cat_hd[hd], (unsigned)err);
-        return;
-    }
-    s_cat[hd]->SetTexture(surf);
-    s_cat_hd_gen++; /* rows without their own icon take the 128 px copy too */
-    static int logged;
-    if (!logged++) xs_log("icons: selected category at 96 px (%s, %d x %d)", path, surf->GetWidth(), surf->GetHeight());
+    if (s_icon_set || !s_theme_loaded || s_cat_lo) return;
+    static int failed;
+    if (failed) return;
+    s_cat_lo = (intrusive_ptr<graph::Surface> *)sce_paf_malloc(sizeof *s_cat_lo * NCAT_FIXED);
+    if (!s_cat_lo) { failed = 1; return; }
+    sce_paf_memset(s_cat_lo, 0, sizeof *s_cat_lo * NCAT_FIXED);
+    for (int i = 0; i < NCAT_FIXED; i++)
+        if (s_cat[i]) s_cat[i]->GetTexture(s_cat_lo[i]);
+    /* Keep approved built-in artwork; stock external HD files may still be installed.
+     * Upstream placeholder sharing uses the current category texture. */
+    s_cat_hd_gen++;
 }
 
 static void load_theme_icons(void) {
@@ -9202,6 +9159,10 @@ static void open_page(void) {
         return;
     }
     s_page->Hide(); /* shown once laid out (no icons piled in the middle) */
+    s_gf_panel = s_page->FindChild("gf_setup_panel");
+    s_gf_glow = s_page->FindChild("gf_setup_glow");
+    for(int i=0;i<10;i++) { char id[24]; sceClibSnprintf(id,sizeof id,"gf_setup_%d",i); s_gf_lines[i]=(ui::Text *)s_page->FindChild(id); }
+    gf_hide_prompt();
     /* and see-through until the coldboot intro fades it in over the home
      * screen: it flashed over the black boot screen (video 0:40.2, user: bug) */
     s_page->SetMetaAlpha(0.0f);
@@ -9316,7 +9277,7 @@ static void plugin_start_cb(Plugin *plugin) {
     xs_stage("plugin started");
     s_plugin = plugin;
     xs_log("boot: plugin started, %s surface pool", surface_pool() ? "own" : "shared");
-    load_settings(); /* the wave key, before the home screen; loaded again at boot_done */
+    if (gf_marked() == 1 && gf_stat(GF_PENDING) == 0) load_settings(); /* only a known, committed configuration */
     wave_boot_apply(0.0f);
     open_page();
     s_layout_gen++;
