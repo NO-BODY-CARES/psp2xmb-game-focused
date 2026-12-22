@@ -198,6 +198,7 @@ static int gf_detect(void) {
             l=*e?e+1:e;
         }
         if(refined&&local&&!old) return gf_mark()?0:3;
+        if(original&&local&&!old) return gf_mark()?0:3; /* upstream v0.4.1 (AXP3) or original (AXP2) user who already reorganized */
         if(original&&!local) return 1;
     }
     return 2;
