@@ -122,20 +122,45 @@ static int gf_platform(const char *id,void *ctx) {
     for(int i=0;i<b->count;i++) if(!sceClibMemcmp(id,b->items[i].id,9)) return b->items[i].cat;
     return 0;
 }
+/* Match the ordinary scan's device order. Optional devices may be absent. */
 static int gf_scan_bubbles(GfBubbles &b) {
-    SceUID d=sceIoDopen("ux0:app"); if(d<0) return 0;
-    SceIoDirent e; int r;
-    while(1) {
-        sce_paf_memset(&e,0,sizeof e); r=sceIoDread(d,&e); if(r<=0) break;
-        if(!SCE_S_ISDIR(e.d_stat.st_mode)||sceClibStrnlen(e.d_name,256)!=9) continue;
-        if(!sceClibStrncmp(e.d_name,"PSPEMUCFW",9)||!sceClibStrncmp(e.d_name,"RETROVITA",9)||!sceClibStrncmp(e.d_name,"RETROLNCR",9)||!bubble_id(e.d_name)) continue;
-        int cat=bubble_platform_id(e.d_name);
-        if(cat!=2&&cat!=3) continue;
-        if(b.count>=MAX_APPS) { r=-1; break; }
-        sceClibMemcpy(b.items[b.count].id,e.d_name,9); b.items[b.count].id[9]=0;
-        b.items[b.count++].cat=(char)cat;
+    Scratch sfo(8192);
+    if(!sfo.p) return 0;
+    for(int dev=0;dev<3;dev++) {
+        SceUID d=sceIoDopen(k_app_dirs[dev]);
+        if(d<0) { if(!dev) return 0; continue; }
+        SceIoDirent e; int r;
+        while(1) {
+            sce_paf_memset(&e,0,sizeof e); r=sceIoDread(d,&e); if(r<=0) break;
+            if(!SCE_S_ISDIR(e.d_stat.st_mode)||sceClibStrnlen(e.d_name,256)!=9) continue;
+            if(!sceClibStrncmp(e.d_name,"PSPEMUCFW",9)||!sceClibStrncmp(e.d_name,"RETROVITA",9)||!sceClibStrncmp(e.d_name,"RETROLNCR",9)||!bubble_id(e.d_name,dev)) continue;
+            // Like scan_dir, require a title on additional devices and prefer earlier copies.
+            if(dev) {
+                char path[64]; wchar_t title[64];
+                sceClibSnprintf(path,sizeof path,"%s/%.9s/sce_sys/param.sfo",k_app_dirs[dev],e.d_name);
+                if(!sfo_title(path,title,64,NULL,sfo)) continue;
+                int duplicate=0;
+                for(int prior=0;prior<dev&&!duplicate;prior++) {
+                    SceIoStat st;
+                    sceClibSnprintf(path,sizeof path,"%s/%.9s",k_app_dirs[prior],e.d_name);
+                    if(sceIoGetstat(path,&st)<0||!SCE_S_ISDIR(st.st_mode)) continue;
+                    if(!prior) duplicate=1;
+                    else {
+                        sceClibSnprintf(path,sizeof path,"%s/%.9s/sce_sys/param.sfo",k_app_dirs[prior],e.d_name);
+                        duplicate=sfo_title(path,title,64,NULL,sfo);
+                    }
+                }
+                if(duplicate) continue;
+            }
+            int cat=bubble_platform_id(e.d_name,dev);
+            if(cat!=2&&cat!=3) continue;
+            if(b.count>=MAX_APPS) { r=-1; break; }
+            sceClibMemcpy(b.items[b.count].id,e.d_name,9); b.items[b.count].id[9]=0;
+            b.items[b.count++].cat=(char)cat;
+        }
+        sceIoDclose(d); if(r<0) return 0;
     }
-    sceIoDclose(d); return r==0;
+    return 1;
 }
 static int gf_migrate(int slot,int mask) {
     Scratch table(sizeof(GfBubble)*MAX_APPS), in(gf_limit), out(gf_limit);
@@ -182,8 +207,8 @@ static int gf_detect(void) {
     if(!existing) { sceIoMkdir(GF_DIR,0777); return gf_mark()?0:3; }
     char magic[4]; SceUID fd=sceIoOpen(APPS_CACHE,SCE_O_RDONLY,0);
     int n=fd>=0?sceIoRead(fd,magic,4):0; if(fd>=0) sceIoClose(fd);
-    int original=n==4&&!sceClibMemcmp(magic,"AXP2",4);
-    int refined=n==4&&(!sceClibMemcmp(magic,"AXP4",4)||!sceClibMemcmp(magic,"AXP5",4));
+    int original=n==4&&(!sceClibMemcmp(magic,"AXP2",4)||!sceClibMemcmp(magic,"AXP3",4));
+    int refined=n==4&&(!sceClibMemcmp(magic,"AXP4",4)||!sceClibMemcmp(magic,"AXP5",4)||!sceClibMemcmp(magic,"AXP6",4));
     if(original||refined) {
         // Corroborate using the generated listing. Contradictory/missing evidence asks once.
         Scratch a(32769); int len=gf_read(GF_DIR "apps.txt",a);
@@ -198,7 +223,7 @@ static int gf_detect(void) {
             l=*e?e+1:e;
         }
         if(refined&&local&&!old) return gf_mark()?0:3;
-        if(original&&!local) return 1;
+        if(original&&old&&!local) return 1;
     }
     return 2;
 }

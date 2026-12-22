@@ -1,6 +1,6 @@
 # PSP2XMB - Game Focused
 
-An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.3.3, organized around Vita, PSP and PS1 games.
+An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.4.1, organized around Vita, PSP and PS1 games.
 
 ## Screenshots
 
@@ -24,7 +24,7 @@ Adrenaline games require individual bubbles; direct library scanning is not incl
 
 ## Installation
 
-Install the original v0.3.3 release first if PSP2XMB is not already installed. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
+Requires a compatible PSP2XMB v0.4.1 installation and its runtime resources. Existing Game Focused users should retain their configuration when updating. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
 
 The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Install both together. Restore the backed-up binaries and configuration to roll back.
 
@@ -42,7 +42,7 @@ Copy the `custom/` folder to `ux0:data/psp2xmb/`.
 
 Change the digit in `category1.png` (1-4) to match the custom category slot assigned to Ports, then select the custom PNG through the category's icon menu.
 
-![Console icons preview](docs/screenshots/refined-console-icons.png)
+![Console and Ports icons preview](docs/screenshots/refined-console-icons.png)
 
 ## Building
 
