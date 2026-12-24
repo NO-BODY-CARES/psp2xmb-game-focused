@@ -5,8 +5,8 @@ An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/refined-vita.png" width="48%">
-  <img src="docs/screenshots/refined-emulators.png" width="48%">
+  <img src="docs/screenshots/gf-vita.png" width="48%">
+  <img src="docs/screenshots/gf-emulators.png" width="48%">
 </p>
 
 ## Changes
@@ -42,7 +42,7 @@ Copy the `custom/` folder to `ux0:data/psp2xmb/`.
 
 Change the digit in `category1.png` (1-4) to match the custom category slot assigned to Ports, then select the custom PNG through the category's icon menu.
 
-![Console and Ports icons preview](docs/screenshots/refined-console-icons.png)
+![Console and Ports icons preview](docs/screenshots/gf-console-icons.png)
 
 ## Building
 
