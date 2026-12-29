@@ -1,6 +1,6 @@
 # PSP2XMB - Game Focused
 
-An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb), based on v0.4.1, organized around Vita, PSP and PS1 games.
+An unofficial, game-focused fork of [PSP2XMB](https://github.com/originalflava/psp2xmb), based on v0.4.1. It retains the original functionality while reorganizing game categories, updating artwork and adding a few quality-of-life features.
 
 ## Screenshots
 
@@ -13,22 +13,26 @@ An unofficial modification of [psp2xmb](https://github.com/originalflava/psp2xmb
 
 - Dedicated Vita, PSP and PS1 categories with matching icons and automatic classification of supported Adrenaline game bubbles.
 - Consolidated existing media categories into a single Media category.
-- Automatic classification of supported Adrenaline game bubbles.
 - Custom folder artwork for Vita and Emulators, including console-specific icons where available.
 - Extended `names.txt` support to ROMs, allowing custom display names alongside existing application renaming support.
-- Gaming-first default category order: Vita, PSP, PS1, Emulators, Media, Utilities, Network, Settings, then custom categories.
+- Game-focused default category order, with Vita, PSP and PS1 first.
 - One-time migration of existing PSP2XMB configurations.
-- **Triangle → Change Icon → Refresh icon** rebuilds cached artwork without removing its saved override; **Default icon** removes the override and refreshes the cache.
+- **Refresh icon** in the Triangle → Change Icon menu rebuilds a game's cached artwork while keeping its custom icon selection. **Default icon** removes the custom selection and restores the default artwork.
 
 Adrenaline games require individual bubbles; direct library scanning is not included.
 
 ## Installation
 
-Requires a compatible PSP2XMB v0.4.1 installation and its runtime resources. Existing Game Focused users should retain their configuration when updating. Back up your existing plugin, resources and `ux0:data/psp2xmb/` settings. Copy the modified build package's `ur0/` contents to `ur0:` and reboot.
+Requires the original [PSP2XMB v0.4.1](https://github.com/originalflava/psp2xmb/releases/tag/v0.4.1) and its runtime resources. Install the original first if starting fresh. Back up your existing files and settings, then copy the Game Focused package's `ur0/` contents to `ur0:`, replacing matching files. Reboot.
 
 The modified build replaces `ur0:tai/psp2xmb.suprx` and `ur0:data/psp2xmb/psp2xmb.rco`. Install both together. Restore the backed-up binaries and configuration to roll back.
 
-On first use with an original configuration, choose **Migrate configuration** to reorganize recognized PSP/PS1 bubbles (including those in folders or custom categories) and consolidate media, or **Keep configuration and reorganize manually**. Both choices back up configuration files to `ux0:data/psp2xmb/backup/`; a full manual backup is still recommended. If you have not made one, choose manual reorganization. Existing Game Focused configurations are not migrated again.
+When switching from the original PSP2XMB, Game Focused offers two options:
+
+- **Migrate configuration:** Automatically reorganizes recognized PSP/PS1 bubbles and consolidates media categories.
+- **Keep configuration and reorganize manually:** Preserves the existing category assignments for manual organization.
+
+Both options back up configuration files to `ux0:data/psp2xmb/backup/`. Make a separate backup before proceeding. If you have not made one, choose manual reorganization. Existing Game Focused configurations are not migrated again.
 
 ### Custom themes
 
@@ -40,7 +44,7 @@ Custom console icons and a Ports category icon are available separately in [Rele
 
 Copy the `custom/` folder to `ux0:data/psp2xmb/`.
 
-Change the digit in `category1.png` (1-4) to match the custom category slot assigned to Ports, then select the custom PNG through the category's icon menu.
+For the optional Ports icon, rename `category1.png` to match your custom category slot (`category1.png` through `category4.png`), then select **Own PNG** from that category's icon menu.
 
 ![Console and Ports icons preview](docs/screenshots/gf-console-icons.png)
 
@@ -50,6 +54,8 @@ Use Docker and the ScePaf/RCO toolchain described in [the upstream documentation
 
 ## Credits
 
-Original PSP2XMB by [originalflava](https://github.com/originalflava/psp2xmb). Wave parameters from [psp2wpp](https://github.com/Princess-of-Sleeping/psp2wpp). Built with VitaSDK and taiHEN. Modifications developed with AI assistance.
+Original PSP2XMB by [originalflava](https://github.com/originalflava/psp2xmb). Wave parameters from [psp2wpp](https://github.com/Princess-of-Sleeping/psp2wpp) by Princess-of-Sleeping. Built with VitaSDK and taiHEN.
+
+Game Focused modifications were developed through AI-assisted coding, with human direction, testing and refinement.
 
 See [upstream documentation](README-UPSTREAM.md) for original features and configuration.
